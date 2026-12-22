@@ -390,7 +390,7 @@ extract / load  ->  dbt build  ->  alert on failure
 
 **Add granularity when it earns its place.** The limitation of a single task is that a failure surfaces as "the dbt step failed" rather than naming the model. [Astronomer Cosmos](https://github.com/astronomer/astronomer-cosmos) parses the dbt manifest and generates one Airflow task per model, giving per-model visibility in the Airflow UI. Worth adopting once the project is large enough that the setup cost is justified.
 
-**Alerting should be graded, not binary.** Roughly 3% of events currently fail validation, and that baseline is expected rather than alarming. A useful alerting strategy distinguishes between them:
+**Alerting should be graded, not binary.** About 3.4% of staged events in this dataset fail validation, and that baseline is expected rather than alarming. A useful alerting strategy distinguishes between them:
 
 - `severity: warn` when the rejection rate drifts meaningfully above its established baseline, indicating something has changed upstream
 - `severity: error` for genuine integrity failures, such as a referential integrity break or a reconciliation mismatch
@@ -466,16 +466,8 @@ For example, data does not currently support it and/or not yet built:
 
 ## 12. A note on tooling
 
-This project was built with AI assistance, used the way I might use it in
-production work: generating the synthetic dataset, accelerating boilerplate SQL
-and Python, and pressure-testing my reasoning as I went.
+This project was built with AI assistance, used the way I might use it in production work: generating the synthetic dataset, accelerating boilerplate SQL and Python, and pressure-testing my reasoning as I went.
 
-The judgement calls are mine, and they are documented throughout rather than
-left implicit. How to treat durations exceeding episode length, what counts as
-a listen, why invalid rows are quarantined rather than dropped, why podcasts
-are ranked by average rather than total, and what deduplication costs when
-identity is derived from row content: those decisions, and the trade-offs each
-carries, are the substance of the project.
+The judgement calls are mine, and they are documented throughout rather than left implicit. How to treat durations exceeding episode length, what counts as a listen, why invalid rows are quarantined rather than dropped, why podcasts are ranked by average rather than total, and what deduplication costs when identity is derived from row content: those decisions, and the trade-offs each carries, are the substance of the project.
 
-I have called this out because a portfolio piece should be an honest account of
-how it was made, and because the reasoning is the part worth evaluating.
+I have called this out because a portfolio piece should be an honest account of how it was made, and because the reasoning is the part worth evaluating.
