@@ -51,8 +51,7 @@ python3.11 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-cd podcast_analytics
-export DBT_PROFILES_DIR=$(pwd)     # Windows PowerShell: $env:DBT_PROFILES_DIR = (Get-Location).Path
+cd podcast_analytics               # profiles.yml lives here, and dbt looks in the current directory
 
 dbt deps
 dbt build                          # runs seeds, models and tests together
