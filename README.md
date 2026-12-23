@@ -24,6 +24,7 @@ This README is longer than a project of this size usually warrants, deliberately
 10. [With more time](#10-with-more-time)
 11. [Known limitations](#11-known-limitations)
 12. [A note on tooling](#12-a-note-on-tooling)
+13. [How changes are made](#13-how-changes-are-made)
 
 ---
 
@@ -471,3 +472,17 @@ This project was built with AI assistance, used the way I might use it in produc
 The judgement calls are mine, and they are documented throughout rather than left implicit. How to treat durations exceeding episode length, what counts as a listen, why invalid rows are quarantined rather than dropped, why podcasts are ranked by average rather than total, and what deduplication costs when identity is derived from row content: those decisions, and the trade-offs each carries, are the substance of the project.
 
 I have called this out because a portfolio piece should be an honest account of how it was made, and because the reasoning is the part worth evaluating.
+
+---
+
+## 13. How changes are made
+
+Changes to `main` go through a pull request. A GitHub ruleset requires this and blocks force pushes and deletion of the branch.
+
+From pull request #2 onwards, the workflow has been:
+
+- Raise a GitHub issue, then work on a short branch named after the issue number.
+- Open a pull request using a template that asks what changed and why, the downstream impact, and how it was validated (`dbt build` result and row counts).
+- Read through the diff, squash and merge, then delete the branch.
+
+This is a solo project, so there is no second reviewer.
