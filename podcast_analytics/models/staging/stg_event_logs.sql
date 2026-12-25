@@ -85,3 +85,4 @@ from flagged
 -- from content.
 -- The ordering is arbitrary by design: the rows within a partition are identical in
 -- every column, so there is nothing to prefer between them.
+qualify row_number() over (partition by event_id order by event_id) = 1
