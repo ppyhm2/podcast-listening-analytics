@@ -1,5 +1,7 @@
 # Podcast Listening Analytics: dbt Project
 
+[![CI](https://github.com/ppyhm2/podcast-listening-analytics/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ppyhm2/podcast-listening-analytics/actions/workflows/ci.yml)
+
 An analytics-ready data model built over raw podcast interaction logs, supporting analysis of episode performance, listen-through behaviour, and user engagement.
 
 Built with dbt Core 1.10.15 on DuckDB.
@@ -445,7 +447,6 @@ For example, data does not currently support it and/or not yet built:
 **Engineering hardening**
 
 - **Model contracts** on `fct_listening_events` to enforce column types and constraints at build time
-- **CI**, running `dbt build` on every pull request
 - **Snapshots**, to capture slowly changing dimensions. Nothing changes in this static dataset, but if a user's country or an episode's metadata changed in production, the model currently has no mechanism to track the historical state
 - **Exposures**, documenting known downstream consumers of the marts once they exist
 
@@ -484,5 +485,7 @@ From pull request #2 onwards, the workflow has been:
 - Raise a GitHub issue, then work on a short branch named after the issue number.
 - Open a pull request using a template that asks what changed and why, the downstream impact, and how it was validated (`dbt build` result and row counts).
 - Read through the diff, squash and merge, then delete the branch.
+
+A GitHub Actions workflow runs `dbt build` on every pull request to `main`, and again after each merge. The ruleset blocks merging until the check passes. I tested this with [a pull request](https://github.com/ppyhm2/podcast-listening-analytics/pull/13) that removed the deduplication step: the check failed and the merge was blocked (as intended). CI checks that the models build and the tests pass; it does not compare row counts.
 
 This is a solo project, so there is no second reviewer.
