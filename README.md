@@ -355,7 +355,7 @@ Refining it to a continuous measure, the share of a user's listens going to thei
 
 ## 7. Testing
 
-`dbt build` runs 26 tests, all passing.
+`dbt build` runs 29 tests, all passing.
 
 **Generic tests** cover uniqueness and non-nullity on every natural and surrogate key, referential integrity from `fct_listening_events` to both dimensions, and accepted values on `event_type` and `episode_length_bucket` (so a typo or unexpected new category fails loudly rather than appearing silently as an unrecognised group in an analysis).
 
@@ -375,7 +375,9 @@ The other two test properties not guaranteed by construction. The reconciliation
 
 It reconciles from the staged count rather than the raw seed count deliberately. Deduplication happens in staging by design, so the raw total is legitimately higher, and that difference is reported in `01_data_quality_summary` rather than hidden inside a test. When deduplication was first introduced, this test failed immediately, which is exactly the behaviour intended: a change that quietly dropped rows was caught rather than absorbed.
 
-Generic tests are applied to keys and constrained-value columns only, including a compound-key uniqueness test on `int_user_daily_activity(user_id, event_date)`, but not to every column.
+**One custom generic test**, `column_total_matches_row_count` in `tests/generic/`, checks that the total of a column matches the number of rows in another model. It is applied to `total_valid_events` and `total_listen_events` in `mart_user_engagement`, and to `total_listen_events` in `int_user_daily_activity`, each compared with `fct_listening_events`. It was added after removing the listen filter from `int_user_daily_activity` and seeing the build still pass when it should fail. It compares overall totals only, so errors between users that cancel each other out would not be caught.
+
+Otherwise, generic tests are applied to keys and constrained-value columns, including a compound-key uniqueness test on `int_user_daily_activity(user_id, event_date)`, but not to every column.
 
 ---
 
