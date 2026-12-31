@@ -45,9 +45,16 @@ select
     *,
 
     -- boolean on any rejected rows so it can be easily filtered
+    -- A row is rejected if any of the checks above (the columns starting
+    -- "is_") is true. The names of those checks are kept as a list in
+    -- macros/rejection_reasons.sql, and the loop below builds:
+    --     is_missing_event_type or is_missing_user_id or ... and so on
+    -- To add a check, define its is_ column above and add its name to the list.
+
     (
-        is_missing_event_type or is_missing_user_id or is_missing_episode_id
-        or is_missing_timestamp or is_malformed_timestamp or is_missing_duration
+    {% for reason in rejection_reasons() %}
+    is_{{ reason }} {% if not loop.last %} or {% endif %}
+    {% endfor %}
     ) as is_rejected,
 
     -- Counts how many checks failed, not just whether any did. 134 rows fail two
