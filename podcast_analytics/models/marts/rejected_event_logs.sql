@@ -9,12 +9,11 @@ select
     episode_id,
     event_timestamp_raw,
     duration,
-    is_missing_event_type,
-    is_missing_user_id,
-    is_missing_episode_id,
-    is_missing_timestamp,
-    is_malformed_timestamp,
-    is_missing_duration,
+    {# Writes one is_<reason> column for each name in
+       macros/rejection_reasons.sql. Use dbt compile on this SQL file to see the result of SQL query. #}
+    {% for reason in rejection_reasons() %}
+    is_{{ reason }},
+    {% endfor %}
     rejection_reason_count,
     rejection_reason_summary
 from {{ ref('stg_event_logs') }}
