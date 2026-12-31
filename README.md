@@ -221,12 +221,13 @@ The directories are `staging/`, `marts/` and `intermediate/`; the dimensions, th
 
 ### Compute once, reference everywhere
 
-The organising principle throughout is that any definition or derived value is computed in exactly one place and referenced everywhere downstream. Three examples:
+The organising principle throughout is that any definition or derived value is computed in exactly one place and referenced everywhere downstream. For example:
 
 - **The surrogate key** (`event_id`) is generated once in `stg_event_logs`. Both the fact table and the quarantine table inherit it. Computing it independently in each would risk two different hashes for the same underlying row.
 - **`duration_capped_seconds`** is derived once in the fact table. No downstream model recomputes the capping logic, and none uses the raw value.
 - **`is_listen_event`** encodes the definition of "listened" as a physical column rather than a convention. Every model needing it filters on the column instead of repeating `event_type in ('play', 'complete')`, so the definition cannot silently diverge between two queries.
 - **`listen_through_rate`** is derived once on the fact table, which also carries `episode_duration_seconds` so consumers do not need to re-join `dim_episodes` to get the denominator. 
+- **The rejection reason names** are held once, in the `rejection_reasons()` macro. `stg_event_logs`, `rejected_event_logs` and `01_data_quality_summary` loop over that list. Each check's condition is still written out in `stg_event_logs`.
 
 This is also why `stg_event_logs` performs all validity checking. Both `fct_listening_events` and `rejected_event_logs` are pure filters on its output (`where not is_rejected` and `where is_rejected` respectively), holding no rejection logic of their own.
 
@@ -422,7 +423,8 @@ The one genuine decision it forced was semantic rather than structural: does a d
 
 **Measuring impact properly needs more than a date cut.** A before-and-after comparison cannot separate the feature's effect from any other trend occurring at the same time. Meaningful impact analysis requires an exposed-versus-control split, which in turn requires an `experiment_id` or feature flag dimension captured at the event level from the outset. That is a requirement to raise with the product team before a feature ships, not something that can be reconstructed afterwards.
 
-**Handling new data quality checks.** If a new class of error appears upstream, adding a row-level check means adding one boolean flag in `stg_event_logs`. Existing flags and queries are unaffected, and `rejection_reason_summary` is derived from whatever flags exist, so it picks the new one up automatically. `assert_rejected_rows_have_a_reason` is worth being precise about here, because it is easy to oversell. `is_rejected` is a disjunction of the six flags, so a row cannot be rejected without one of them firing. The test cannot detect a new upstream error class.
+**Handling new data quality checks.** If a new class of error appears upstream, adding a row-level check means defining one boolean flag in `stg_event_logs` and adding its name to `rejection_reasons()`. The rejection logic, reason count, reason summary, quarantine columns and quality summary then include it. Column descriptions in the YAML still need adding by hand.
+`assert_rejected_rows_have_a_reason` is worth being precise about here, because it is easy to oversell. `is_rejected` is a disjunction of the six flags, so a row cannot be rejected without one of them firing. The test cannot detect a new upstream error class.
 
 Checks that compare rows against each other are the exception, as deduplication demonstrated. Those need their own mechanism rather than another flag.
 

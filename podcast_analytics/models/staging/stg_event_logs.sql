@@ -44,35 +44,37 @@ flagged as (
 select
     *,
 
-    -- boolean on any rejected rows so it can be easily filtered
+    -- A row is rejected if any of the checks above (the columns starting
+    -- "is_") is true. The names of those checks are kept as a list in
+    -- macros/rejection_reasons.sql, and the loop below builds:
+    --     is_missing_event_type or is_missing_user_id or ... and so on
+    -- To add a check, define its is_ column above and add its name to the list.
+
     (
-        is_missing_event_type or is_missing_user_id or is_missing_episode_id
-        or is_missing_timestamp or is_malformed_timestamp or is_missing_duration
+    {% for reason in rejection_reasons() %}
+    is_{{ reason }} {% if not loop.last %} or {% endif %}
+    {% endfor %}
     ) as is_rejected,
 
-    -- Counts how many checks failed, not just whether any did. 134 rows fail two
-    -- checks simultaneously (e.g. blank user_id AND a malformed timestamp) — this
-    -- keeps that visible rather than losing it behind a single reason label.
+    -- How many checks a row failed, not just whether any did. The loop adds 1
+    -- for each name in the macro's list whose is_ column is true. 134 rows
+    -- fail two checks at once (e.g. blank user_id AND a malformed timestamp),
+    -- which a single reason label would hide.
     (
-        case when is_missing_event_type then 1 else 0 end
-        + case when is_missing_user_id then 1 else 0 end
-        + case when is_missing_episode_id then 1 else 0 end
-        + case when is_missing_timestamp then 1 else 0 end
-        + case when is_malformed_timestamp then 1 else 0 end
-        + case when is_missing_duration then 1 else 0 end
+    {% for reason in rejection_reasons() %}
+    case when is_{{ reason }} then 1 else 0 end {% if not loop.last %} + {% endif %}
+    {% endfor %}
     ) as rejection_reason_count,
 
-    -- Human-readable summary derived FROM the boolean flags above, never entered
-    -- independently, so the two can never disagree. Flags are for querying/testing
-    -- (clean aggregation, e.g. count(*) where is_malformed_timestamp); this is for
-    -- someone skimming the table directly without wanting to parse six booleans.
+    -- The failed check names as readable text, in the order of the macro's
+    -- list, e.g. "missing_user_id, missing_timestamp". A check that passes
+    -- gives null, which concat_ws skips. It is built from the same flags as
+    -- the columns above, so they can't disagree. Query the flags when
+    -- filtering; use this text when reading the table by eye.
     concat_ws(', ',
-        case when is_missing_event_type then 'missing_event_type' end,
-        case when is_missing_user_id then 'missing_user_id' end,
-        case when is_missing_episode_id then 'missing_episode_id' end,
-        case when is_missing_timestamp then 'missing_timestamp' end,
-        case when is_malformed_timestamp then 'malformed_timestamp' end,
-        case when is_missing_duration then 'missing_duration' end
+    {% for reason in rejection_reasons() %}
+    case when is_{{ reason }} then '{{ reason }}' end {% if not loop.last %},{% endif %}
+    {% endfor %}
     ) as rejection_reason_summary
 from flagged
 
