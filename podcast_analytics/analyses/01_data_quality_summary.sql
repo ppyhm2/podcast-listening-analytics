@@ -16,24 +16,14 @@ select
 union all
 select
     'rejected_events', count(*) from {{ ref('rejected_event_logs') }}
+    
+-- One row per rejection reason, counting the rejected rows with that flag.
+-- The reason names come from macros/rejection_reasons.sql.
+{% for reason in rejection_reasons() %}
 union all
-select
-    'missing_event_type', count(*) from {{ ref('rejected_event_logs') }} where is_missing_event_type
-union all
-select
-    'missing_user_id', count(*) from {{ ref('rejected_event_logs') }} where is_missing_user_id
-union all
-select
-    'missing_episode_id', count(*) from {{ ref('rejected_event_logs') }} where is_missing_episode_id
-union all
-select
-    'missing_timestamp', count(*) from {{ ref('rejected_event_logs') }} where is_missing_timestamp
-union all
-select
-    'malformed_timestamp', count(*) from {{ ref('rejected_event_logs') }} where is_malformed_timestamp
-union all
-select
-    'missing_duration', count(*) from {{ ref('rejected_event_logs') }} where is_missing_duration
+select '{{ reason }}', count(*) from {{ ref('rejected_event_logs') }} where is_{{ reason }}
+{% endfor %}
+
 union all
 -- Not a rejection reason: these rows are valid and usable, but an event cannot
 -- occur before its episode exists, so the count is reported here alongside the
