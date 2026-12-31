@@ -25,6 +25,11 @@ models:
           Count of listen events (play/complete) by this user on this date.
           Note mart_user_engagement carries a column of the same name at user
           grain, alongside total_valid_events which counts every event type.
+        tests:
+          - column_total_matches_row_count:
+              arguments:
+                to: ref('fct_listening_events')
+                row_filter: is_listen_event
       - name: data_refreshed_on
         description: >
           Timestamp the row was produced. Note this model is a view, so the

@@ -222,8 +222,17 @@ models:
         description: From dim_users.
       - name: total_valid_events
         description: Count of all valid events (any type) for this user.
+        tests:
+          - column_total_matches_row_count:
+              arguments:
+                to: ref('fct_listening_events')
       - name: total_listen_events
         description: Count of play/complete events for this user.
+        tests:
+          - column_total_matches_row_count:
+              arguments:
+                to: ref('fct_listening_events')
+                row_filter: is_listen_event
       - name: distinct_episodes_listened
         description: >
           Count of distinct episodes this user has a listen event for. Null,
