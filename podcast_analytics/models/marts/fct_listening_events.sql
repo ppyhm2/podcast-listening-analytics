@@ -1,3 +1,11 @@
+-- Stored as a table. Later runs only process recent events, and merge updates a
+-- row whose event_id is already there instead of adding it again.
+{{ config(
+    materialized='incremental',
+    incremental_strategy='merge',
+    unique_key='event_id'
+) }}
+
 with valid_events as (
 
     -- Only rows that passed every validity check in stg_event_logs. Rejected rows
@@ -5,6 +13,15 @@ with valid_events as (
     select *
     from {{ ref('stg_event_logs') }}
     where not is_rejected
+
+    -- Incremental runs only: keep events from the latest event_datetime already in
+    -- this table, minus lookback_days (set in dbt_project.yml), onwards.
+
+    {% if is_incremental() %}
+    and event_datetime >= (
+        select max(event_datetime) from {{ this }}
+    ) - interval '{{ var('lookback_days') }} days'
+    {% endif %}
 
 ),
 
