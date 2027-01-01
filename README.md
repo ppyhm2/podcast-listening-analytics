@@ -285,6 +285,7 @@ I checked this by deleting the latest day from the table and running the model i
 Limitations:
 
 - An event arriving later and outside of the lookback window is missed until a full refresh. The reconciliation test would then fail, as valid plus rejected would no longer equal staged.
+- A corrected event gets a new `event_id`, as the ID is built from its values (surrogate key), so the old row stays in the fact table until a full refresh. A `relationships` test detects this. It would not catch a correction added alongside the original, which needs a permanent ID from the source.
 - A change to episode details does not reach older events already stored until a full refresh.
 - Staging is still a view, so every run processes all the raw data.
 - The dataset is too small to show a speed gain related to full load vs incremental, and speed has not been benchmarked.
@@ -367,9 +368,9 @@ Refining it to a continuous measure, the share of a user's listens going to thei
 
 ## 7. Testing
 
-`dbt build` runs 29 tests, all passing.
+`dbt build` runs 30 tests, all passing.
 
-**Generic tests** cover uniqueness and non-nullity on every natural and surrogate key, referential integrity from `fct_listening_events` to both dimensions, and accepted values on `event_type` and `episode_length_bucket` (so a typo or unexpected new category fails loudly rather than appearing silently as an unrecognised group in an analysis).
+**Generic tests** cover uniqueness and non-nullity on every natural and surrogate key, referential integrity from `fct_listening_events` to both dimensions, and accepted values on `event_type` and `episode_length_bucket` (so a typo or unexpected new category fails loudly rather than appearing silently as an unrecognised group in an analysis). A further `relationships` test checks that every `event_id` in `fct_listening_events` still exists in `stg_event_logs`, to catch old rows left behind by an incremental run.
 
 **Five singular tests** in `tests/` assert business logic specific to this project:
 
