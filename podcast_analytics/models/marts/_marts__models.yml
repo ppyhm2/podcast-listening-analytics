@@ -162,8 +162,8 @@ models:
           column rather than re-deriving the ratio. Null for non-listen events.
       - name: data_refreshed_on
         description: >
-          Timestamp the row was produced. This model is a view, so the value
-          evaluates at query time rather than at build time.
+          Timestamp the row was last written. This model is incremental, so only
+          rows processed by a run get a new value.
 
   - name: rejected_event_logs
     description: >
