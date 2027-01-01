@@ -79,6 +79,12 @@ models:
         tests:
           - unique
           - not_null
+          # Catches rows left behind by an incremental run, e.g. when an event is
+          # corrected and gets a new event_id. Fix with dbt build --full-refresh.
+          - relationships:
+              arguments:
+                to: ref('stg_event_logs')
+                field: event_id
       - name: user_id
         description: References dim_users.user_id.
         tests:
