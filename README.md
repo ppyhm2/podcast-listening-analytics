@@ -278,7 +278,18 @@ The current split gives 38 short, 66 medium and 96 long episodes, so all three b
 
 ### Materialisation
 
-Every model is a view. The seed is fully reloaded on each run, so there is no incremental state to preserve. In production the fact table is the one that would change first, becoming incremental against an append-only stream; the two aggregates would likely become tables once they are queried more often than they are rebuilt. `data_refreshed_on` is a casualty of this choice worth naming: on a view it evaluates at query time rather than build time, so it currently reports when you asked rather than when the data landed. It would become meaningful the moment these models were materialised as tables.
+`fct_listening_events` is incremental and every other model is a view. The first run, or `--full-refresh`, builds it from all the data. Later runs take events from the latest `event_datetime` already loaded, minus `lookback_days` (3), and `merge` them on `event_id`, so an event picked up again is updated rather than duplicated. Three days is an assumption/generic value, as the data has no arrival time.
+
+I checked this by deleting the latest day from the table and running the model incrementally. Apart from `data_refreshed_on`, the result matched a full refresh.
+
+Limitations:
+
+- An event arriving later and outside of the lookback window is missed until a full refresh. The reconciliation test would then fail, as valid plus rejected would no longer equal staged.
+- A change to episode details does not reach older events already stored until a full refresh.
+- Staging is still a view, so every run processes all the raw data.
+- The dataset is too small to show a speed gain related to full load vs incremental, and speed has not been benchmarked.
+
+`data_refreshed_on` now records when each fact row was last written. On the views it still reports when you queried them.
 
 ### Scope
 
@@ -407,7 +418,7 @@ Alerting to Slack or email on test failure matters more than the DAG structure i
 
 **Idempotency.** Reruns after a failure, and backfills of missed days, must not produce duplicates. With an incremental fact table this means a `unique_key` (the existing `event_id` serves directly) so that a repeated row updates rather than duplicates, with `--full-refresh` available as a controlled reset.
 
-**Incremental models.** `fct_listening_events` is built as a standard view here, because the seed is fully reloaded on every run and there is no meaningful notion of new data to demonstrate against. In production, with an append-only event stream, it would be incremental: filtered on `event_datetime` against the maximum already loaded, with `unique_key` set to `event_id`.
+**Incremental models.** `fct_listening_events` is incremental (see Materialisation in section 5). The other models are views because the data is small. With more data, staging would be the next candidate, as it deduplicates everything on each run.
 
 ---
 
@@ -428,7 +439,7 @@ The one genuine decision it forced was semantic rather than structural: does a d
 
 Checks that compare rows against each other are the exception, as deduplication demonstrated. Those need their own mechanism rather than another flag.
 
-Under a full refresh, adding a check is straightforward, as it simply applies to all history on the next run. Under an incremental model it becomes a real decision. Backfilling is correct where the check is retrospectively computable from retained columns. Where it is not, leaving historical rows null is more honest than marking them false, since "not checked" and "checked and passed" are genuinely different statements. The cleaner mechanism is a `rejection_ruleset_version` column recording which set of checks was applied to each row, which makes coverage explicit rather than something inferred from nulls.
+The fact table is incremental, so adding a check needs `dbt build --full-refresh`. Without it, older events that now fail the check would stay in the fact table as well as appearing in quarantine. At larger scale, where a full refresh is costly, this becomes a real decision. Backfilling is correct where the check is retrospectively computable from retained columns. Where it is not, leaving historical rows null is more honest than marking them false, since "not checked" and "checked and passed" are genuinely different statements. The cleaner mechanism is a `rejection_ruleset_version` column recording which set of checks was applied to each row, which makes coverage explicit rather than something inferred from nulls.
 
 ---
 
@@ -490,6 +501,6 @@ From pull request #2 onwards, the workflow has been:
 - Open a pull request using a template that asks what changed and why, the downstream impact, and how it was validated (`dbt build` result and row counts).
 - Read through the diff, squash and merge, then delete the branch.
 
-A GitHub Actions workflow runs `dbt build` on every pull request to `main`, and again after each merge. The ruleset blocks merging until the check passes. I tested this with [a pull request](https://github.com/ppyhm2/podcast-listening-analytics/pull/13) that removed the deduplication step: the check failed and the merge was blocked (as intended). CI checks that the models build and the tests pass; it does not compare row counts.
+A GitHub Actions workflow runs `dbt build` twice on every pull request to `main`, and again after each merge. The second build runs the incremental logic, which the first skips. The ruleset blocks merging until the check passes. I tested this with [a pull request](https://github.com/ppyhm2/podcast-listening-analytics/pull/13) that removed the deduplication step: the check failed and the merge was blocked (as intended). CI checks that the models build and the tests pass; it does not compare row counts.
 
 This is a solo project, so there is no second reviewer.
