@@ -33,3 +33,9 @@ jobs:
       - name: Build and test
         run: dbt build
         working-directory: podcast_analytics
+
+      # CI starts with an empty database, so the dbt build command above creates every table from
+      # scratch. Building again runs the incremental logic in fct_listening_events.
+      - name: Build again to test the incremental run
+        run: dbt build
+        working-directory: podcast_analytics
